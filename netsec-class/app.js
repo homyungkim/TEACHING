@@ -11,6 +11,15 @@ const STAGES = [
   { n: 6, name: "06 정리" },
 ];
 
+const STAGE_META = {
+  1: { min: 5, todo: "AI 에이전트 공격이 기존 공격과 다른 점 3가지를 적어 제출하세요." },
+  2: { min: 30, todo: "킬체인 6단계마다 ATT&CK 전술을 고르고, 병렬로 실행됐을 단계에 체크해 제출하세요." },
+  3: { min: 65, todo: "짝과 가상 로그를 확인한 뒤, 탐지 규칙을 만들어 결과를 보고 제출하세요." },
+  4: { min: 50, todo: "내 역할을 고르고 체크리스트를 채워 제출한 뒤, 팀 설계서에 빈 역할이 없는지 확인하세요." },
+  5: { min: 30, todo: "공격 이벤트 4장에 타이머를 켜고 대응한 뒤, 대응 기록을 제출하세요." },
+  6: { min: 10, todo: "내일 우리 네트워크에 적용할 한 가지를 한 문장으로 제출하세요." },
+};
+
 let me = null;
 try { me = JSON.parse(localStorage.getItem(STORE) || "null"); } catch (e) { me = null; }
 let current = Number(location.hash.replace("#s", "")) || 1;
@@ -63,11 +72,38 @@ async function start() {
   renderStage();
 }
 
+function stageHead() {
+  const meta = STAGE_META[current], done = mySubs.some((x) => x.stage === current);
+  return el("section", { class: "stagehead", "aria-label": "지금 할 일" },
+    el("div", { class: "num", "aria-hidden": "true" }, String(current).padStart(2, "0")),
+    el("div", {},
+      el("p", { class: "kicker" }, `${STAGES.length}단계 중 ${current}단계, 예상 ${meta.min}분`),
+      el("p", { class: "todo" }, meta.todo),
+      el("span", { class: "state" + (done ? " ok" : "") }, done ? "제출 완료" : "아직 제출 전")));
+}
+
+function nextBar() {
+  const nxt = STAGES.find((s) => s.n === current + 1);
+  const done = mySubs.some((x) => x.stage === current);
+  const go = (n) => { current = n; location.hash = "s" + n; renderStage(); window.scrollTo({ top: 0 }); };
+  if (!nxt) return el("div", { class: "next" }, el("p", {}, el("b", {}, "마지막 단계예요."), " 제출을 마치면 오늘 수업 활동이 모두 끝납니다."));
+  return el("div", { class: "next" },
+    el("p", {}, done ? "이 단계 제출을 마쳤어요. 다음은 " : "제출을 마친 뒤 다음으로 넘어가세요. 다음은 ", el("b", {}, nxt.name), " 단계예요."),
+    el("button", { class: done ? "btn" : "btn ghost", onclick: () => go(nxt.n) }, `${nxt.name} 단계로 이동`));
+}
+
 function renderStage() {
   const body = el("div");
-  app.replaceChildren(renderTabs(), body);
+  app.replaceChildren(renderTabs(), stageHead(), body);
   const fn = { 1: stage1, 2: stage2, 3: stage3, 4: stage4, 5: stage5, 6: stage6 }[current] || stage3;
   fn(body);
+  app.append(nextBar());
+}
+
+function refreshChrome() {
+  const tabs = app.querySelector("nav.tabs"); if (tabs) tabs.replaceWith(renderTabs());
+  const head = app.querySelector(".stagehead"); if (head) head.replaceWith(stageHead());
+  const nb = app.querySelector(".next"); if (nb) nb.replaceWith(nextBar());
 }
 
 async function submit(stage, payload, score, st, after) {
@@ -77,7 +113,7 @@ async function submit(stage, payload, score, st, after) {
     setStatus(st, "저장했어요. 새로고침해도 남아 있어요.", "ok");
     await refreshMine();
     if (after) await after();
-    const tabs = app.querySelector("nav.tabs"); if (tabs) tabs.replaceWith(renderTabs());
+    refreshChrome();
   } catch (e) { setStatus(st, e.message, "err"); }
 }
 
@@ -93,8 +129,8 @@ function stage3(root) {
   // 1) 실습 환경 확인
   const showLabels = el("input", { type: "checkbox" });
   const tbody = el("tbody");
-  const table = el("div", { class: "scroll" }, el("table", { class: "t" },
-    el("thead", {}, el("tr", {}, ["세션", "출발지 IP(가상)", "User-Agent", "평균 간격(ms)", "동시 세션", "분당 엔드포인트", "오류율(%)", "경보", "정답"].map((h) => el("th", {}, h)))), tbody));
+  const table = el("div", { class: "scroll" }, el("table", { class: "t logs" },
+    el("thead", {}, el("tr", {}, ["세션", "출발지 IP(가상)", "User-Agent", "평균 간격(ms)", "동시 세션", "분당 엔드포인트", "오류율(%)", "경보", "정답"].map((h, i) => el("th", { class: i === 1 || i === 2 ? "opt" : "" }, h)))), tbody));
   const envChk = el("input", { type: "checkbox", checked: envOk });
   const envCard = el("div", { class: "card" },
     el("h2", {}, "03 탐지 실습"),
@@ -102,6 +138,7 @@ function stage3(root) {
     el("h3", {}, "① 실습 환경 확인"),
     el("p", { class: "sub" }, `가상 웹 서버 세션 로그 ${LOGS.length}개가 보이는지 확인하고, 짝과 같은 화면인지 서로 확인하세요.`),
     table,
+    el("div", { class: "legend" }, el("span", {}, el("i", { style: "background:var(--green-soft)" }), "탐지"), el("span", {}, el("i", { style: "background:var(--red-soft)" }), "오탐"), el("span", {}, el("i", { style: "background:var(--amber-soft)" }), "미탐")),
     el("div", { class: "row", style: "margin-top:10px" },
       el("label", { class: "check" }, envChk, "짝과 로그가 보이는지 확인했어요"),
       el("label", { class: "check" }, showLabels, "정답(공격/정상) 열 보기 — 규칙을 만든 뒤에 켜 보세요")));
@@ -151,7 +188,7 @@ function stage3(root) {
     tbody.replaceChildren(...LOGS.map((r, i) => {
       const hit = result?.flags[i], atk = r.label === "attack";
       const cls = hit ? (atk ? "alert" : "alert fp") : (result && atk ? "miss" : "");
-      return el("tr", { class: cls }, el("td", {}, r.session), el("td", {}, r.src_ip), el("td", {}, r.user_agent),
+      return el("tr", { class: cls }, el("td", {}, r.session), el("td", { class: "opt" }, r.src_ip), el("td", { class: "opt" }, r.user_agent),
         el("td", {}, r.avg_interval_ms), el("td", {}, r.concurrent_sessions), el("td", {}, r.endpoints_per_min), el("td", {}, r.error_rate_pct),
         el("td", {}, hit ? "경보" : ""),
         el("td", {}, showLabels.checked ? el("span", { class: "pill " + (atk ? "atk" : "ok") }, atk ? "공격" : "정상", " · ", r.note) : "?"));
@@ -165,7 +202,7 @@ function stage3(root) {
       s((result.precision * 100).toFixed(0) + "%", "정밀도"), s((result.recall * 100).toFixed(0) + "%", "재현율"), s(result.f1.toFixed(2), "F1"));
     const msgs = [];
     if (result.fn === 0 && result.fp === 0) msgs.push(["good", "완벽해요! 공격 세션을 모두 잡았고 정상 세션에는 경보가 없어요."]);
-    if (result.fn > 0) msgs.push(["warn", `놓친 공격 세션이 ${result.fn}개 있어요(주황색 행). 사람처럼 느리게 위장하거나 세션 수를 줄인 에이전트일 수 있어요. 다른 징후를 OR 조건으로 더해 보세요.`]);
+    if (result.fn > 0) msgs.push(["warn", `놓친 공격 세션이 ${result.fn}개 있어요(황토색 행). 사람처럼 느리게 위장하거나 세션 수를 줄인 에이전트일 수 있어요. 다른 징후를 OR 조건으로 더해 보세요.`]);
     if (result.fp > 0) msgs.push(["bad", `정상 세션 ${result.fp}개에 경보가 울렸어요(빨간 행). 헬스체크·백업 같은 정상 자동화도 빠르게 요청해요. AND 조건으로 좁혀 보세요.`]);
     fb.replaceChildren(...msgs.map(([k, m]) => el("div", { class: "fb " + k }, m)));
     sigma.textContent = ruleToSigma(rule, `${me.team} ${me.nickname} 탐지 규칙`);
