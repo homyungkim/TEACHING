@@ -76,7 +76,8 @@ function render() {
     el("div", { class: "stepctl" }, STEPS.map(([n], i) => el("button", { type: "button", class: live && open === i + 1 ? "on" : "", onclick: () => setState(u.id, i + 1, st) }, `0${i + 1}`))),
     el("div", { style: "display:flex;flex-wrap:wrap;gap:8px" },
       live && open < 5 ? el("button", { class: "btn", type: "button", onclick: () => setState(u.id, open + 1, st) }, `0${open + 1} ${STEPS[open][0]}(으)로 넘기기`) : null,
-      el("button", { class: "btn ghost", type: "button", onclick: () => setState(u.id, 0, st) }, live ? "수업 전 상태로" : "이번 주로 지정")), st);
+      el("button", { class: "btn ghost", type: "button", onclick: () => setState(u.id, 0, st) }, live ? "수업 전 상태로" : "이번 주로 지정"),
+      el("a", { class: "btn ghost", href: `week.html?u=${u.id}&p=class&preview=1`, target: "_blank", rel: "noopener" }, "학생 화면 미리 보기")), st);
 
   const resps = teams.map((t) => [t, respOf(t)]).filter(([, r]) => r);
   const respBox = el("section", { class: "card" }, el("h2", { style: "font-size:17px" }, "팀별 대응 흐름"),

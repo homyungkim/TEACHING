@@ -14,8 +14,10 @@ async function save(ph, st, kind, payload, statusEl, okText) {
 function setStatus(n, t, k) { n.textContent = t; n.className = "status " + (k || ""); }
 async function loadMine() { mine = await sbGet("ns_events", { class_code: me.class_code, unit: unit.id, team: me.team, nickname: me.nickname }); }
 
+const PREVIEW = params.get("preview") === "1";
 function computeOpen() {
-  if (!state) return unit.id === "w1" ? 1 : 0;
+  if (PREVIEW) return 5; // 교수자 미리 보기
+  if (!state) return 5; // 교수자가 단계 진행을 쓰지 않는 수업: 모두 열림(자율 진행)
   if (state.unit === unit.id) return state.open_step;
   return idx(unit.id) < idx(state.unit) ? 5 : 0;
 }
@@ -40,7 +42,8 @@ function render() {
     el("div", { style: "display:flex;flex-direction:column;gap:8px" },
       el("a", { class: "crumb", href: "index.html" }, "← 15주 학습 지도"),
       el("span", { class: "mono kicker" }, unit.ch ? `${unitLabel(unit)} · 이론편 ${unit.ch}장 · 실습편 실습 ${unit.ch}` : `${unitLabel(unit)} · 실습편 0부`),
-      el("h1", {}, unit.lesson)),
+      el("h1", {}, unit.lesson),
+      PREVIEW ? el("p", { class: "chip now", style: "align-self:flex-start" }, "교수자 미리 보기 · 모든 단계가 열려 있어요(학생 화면에는 연 단계까지만 보여요)") : null),
     phaseTabs(),
     phase === "before" ? beforeView() : phase === "after" ? afterView() : classView());
 }
@@ -87,7 +90,7 @@ function classView() {
   const chip = !open ? el("span", { class: "chip lock" }, "아직 열리지 않았어요 · 교수자가 열면 보여요") : done ? el("span", { class: "chip done" }, "제출함") : step === openStep ? el("span", { class: "chip now" }, "진행 중") : el("span", { class: "chip" }, "지난 단계 · 지금 해도 돼요");
   const head = el("section", { class: "focus" }, el("div", { class: "num", "aria-hidden": "true" }, "0" + step),
     el("div", { class: "task" }, el("span", { class: "muted" }, `5단계 중 ${step}단계 · 예상 ${STEPS[step - 1][1]}분`), el("p", { class: "tt" }, tasks[step - 1]), el("div", {}, chip)));
-  const body = open ? [stepBody1, stepBody2, stepBody3, stepBody4, stepBody5][step - 1]() : el("div", { class: "lockbox" }, "이 단계는 교수자가 열면 보여요. 지금은 열린 단계를 먼저 끝내요.");
+  const body = open ? [stepBody1, stepBody2, stepBody3, stepBody4, stepBody5][step - 1]() : el("div", { class: "lockbox" }, "이 단계는 교수자가 열면 보여요. 지금은 열린 단계를 먼저 끝내요. (교수자는 현황판에서 단계를 열거나 '학생 화면 미리 보기'로 내용을 볼 수 있어요.)");
   const termsBox = el("details", { class: "card" }, el("summary", {}, "핵심 용어 5개 펼치기"), el("dl", { style: "margin:0;display:flex;flex-direction:column;gap:10px" }, unit.terms.map(([t, d]) => el("div", { class: "term" }, el("dt", {}, t), el("dd", {}, d)))));
   return el("div", { style: "display:flex;flex-direction:column;gap:24px" }, tabs, head,
     el("div", { class: "row" }, el("div", { class: "grow" }, body), el("aside", { class: "side" }, termsBox)));
