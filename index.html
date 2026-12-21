@@ -4,68 +4,220 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>한 문장 방명록</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" rel="stylesheet">
   <style>
-    body { font-family: sans-serif; max-width: 560px; margin: 40px auto; padding: 0 16px; }
-    input { display: block; width: 100%; box-sizing: border-box; margin: 6px 0 12px; padding: 8px; }
-    li { margin: 6px 0; }
+    :root {
+      --ink: #1f1b16;
+      --muted: #7a6f62;
+      --paper: #fbf7f0;
+      --card: #ffffff;
+      --line: #e9e0d2;
+      --accent: #c2502e;
+      --accent-soft: #f6e2d9;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Pretendard", system-ui, sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(1200px 600px at 10% -10%, #f3dcc8 0%, transparent 60%),
+        radial-gradient(900px 500px at 110% 10%, #e7e3d4 0%, transparent 55%),
+        var(--paper);
+    }
+    .wrap { max-width: 640px; margin: 0 auto; padding: 72px 20px 96px; }
+
+    header { text-align: center; margin-bottom: 40px; }
+    .eyebrow {
+      display: inline-block;
+      font-size: 12px; letter-spacing: .24em; text-transform: uppercase;
+      color: var(--accent); border: 1px solid var(--accent);
+      padding: 6px 12px; border-radius: 999px; margin-bottom: 18px;
+    }
+    h1 {
+      font-family: "Gowun Batang", serif;
+      font-size: clamp(36px, 7vw, 54px);
+      font-weight: 700; margin: 0 0 12px; letter-spacing: -0.02em;
+    }
+    .sub { color: var(--muted); margin: 0; font-size: 16px; }
+
+    .composer {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 1px 0 rgba(0,0,0,.02), 0 20px 40px -24px rgba(80,50,20,.25);
+    }
+    .field { margin-bottom: 16px; }
+    .field label {
+      display: block; font-size: 13px; font-weight: 600;
+      color: var(--muted); margin-bottom: 8px;
+    }
+    .field input {
+      width: 100%; font: inherit; font-size: 16px;
+      padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px;
+      background: #fffdf9; color: var(--ink); outline: none;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    .field input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+    .field input.big { font-family: "Gowun Batang", serif; font-size: 18px; }
+    .counter { text-align: right; font-size: 12px; color: var(--muted); margin-top: 6px; }
+
+    .actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    #status { font-size: 14px; color: var(--muted); }
+    #status.ok { color: #2f7a4f; }
+    #status.err { color: #b3261e; }
+    button {
+      font: inherit; font-weight: 600; font-size: 15px;
+      background: var(--ink); color: #fff; border: 0; border-radius: 999px;
+      padding: 13px 26px; cursor: pointer;
+      transition: transform .1s, background .15s;
+    }
+    button:hover { background: var(--accent); }
+    button:active { transform: scale(.97); }
+    button:disabled { opacity: .5; cursor: default; }
+
+    .list-head {
+      display: flex; align-items: baseline; justify-content: space-between;
+      margin: 48px 4px 16px;
+    }
+    .list-head h2 { font-family: "Gowun Batang", serif; font-size: 22px; margin: 0; }
+    #count { color: var(--muted); font-size: 14px; }
+
+    ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+    li {
+      display: flex; gap: 14px; align-items: flex-start;
+      background: rgba(255,255,255,.75);
+      border: 1px solid var(--line); border-radius: 16px; padding: 18px;
+      animation: rise .35s ease both;
+    }
+    .avatar {
+      flex: none; width: 40px; height: 40px; border-radius: 50%;
+      display: grid; place-items: center;
+      font-weight: 600; color: #fff; font-size: 16px;
+    }
+    .body { min-width: 0; flex: 1; }
+    .meta { display: flex; gap: 8px; align-items: baseline; margin-bottom: 4px; }
+    .nick { font-weight: 600; }
+    .time { color: var(--muted); font-size: 12px; }
+    .msg { font-family: "Gowun Batang", serif; font-size: 17px; line-height: 1.6; word-break: break-word; }
+    .empty { text-align: center; color: var(--muted); padding: 32px; border: 1px dashed var(--line); border-radius: 16px; }
+
+    footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 48px; }
+
+    @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
   </style>
 </head>
 <body>
-  <h1>한 문장 방명록</h1>
+  <div class="wrap">
+    <header>
+      <span class="eyebrow">Guestbook</span>
+      <h1>한 문장 방명록</h1>
+      <p class="sub">오늘의 마음을 한 문장으로 남겨 주세요.</p>
+    </header>
 
-  <form id="form">
-    <label>가상 닉네임
-      <input id="nickname" maxlength="30" required>
-    </label>
-    <label>남길 한 문장
-      <input id="message" maxlength="200" required>
-    </label>
-    <button type="submit">저장</button>
-    <span id="status"></span>
-  </form>
+    <form id="form" class="composer">
+      <div class="field">
+        <label for="nickname">가상 닉네임</label>
+        <input id="nickname" maxlength="30" placeholder="예: 테스트곰" required autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="message">남길 한 문장</label>
+        <input id="message" class="big" maxlength="200" placeholder="한 문장으로 남겨 주세요" required autocomplete="off">
+        <div class="counter"><span id="len">0</span> / 200</div>
+      </div>
+      <div class="actions">
+        <span id="status"></span>
+        <button type="submit" id="save">저장</button>
+      </div>
+    </form>
 
-  <h2>저장된 목록</h2>
-  <ul id="list"></ul>
+    <div class="list-head">
+      <h2>저장된 목록</h2>
+      <span id="count"></span>
+    </div>
+    <ul id="list"></ul>
+
+    <footer>GitHub · Vercel · Supabase 연결 테스트</footer>
+  </div>
 
   <script>
     // Supabase 공개(publishable) 키 — 브라우저에 노출되어도 되는 키입니다. 접근은 테이블의 RLS 정책으로 제한됩니다.
     const SUPABASE_URL = "https://vonyoyqbuzfpopdynprw.supabase.co";
     const SUPABASE_KEY = "sb_publishable_EYYgKj3tVk45ArPdj-5HcA_48p-UQ6F";
     const API = SUPABASE_URL + "/rest/v1/guestbook";
-    const headers = {
-      apikey: SUPABASE_KEY,
-      "Content-Type": "application/json"
-    };
+    const headers = { apikey: SUPABASE_KEY, "Content-Type": "application/json" };
 
-    const list = document.getElementById("list");
-    const status = document.getElementById("status");
+    const $ = (id) => document.getElementById(id);
+    const list = $("list"), status = $("status"), count = $("count");
+    const COLORS = ["#c2502e", "#3d6b5a", "#5b5f97", "#a0703a", "#8a4f7d", "#2f6f8f"];
+
+    function colorFor(name) {
+      let h = 0;
+      for (const ch of name) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+      return COLORS[h % COLORS.length];
+    }
+
+    function timeAgo(iso) {
+      const s = Math.floor((Date.now() - new Date(iso)) / 1000);
+      if (s < 60) return "방금 전";
+      if (s < 3600) return Math.floor(s / 60) + "분 전";
+      if (s < 86400) return Math.floor(s / 3600) + "시간 전";
+      return new Date(iso).toLocaleDateString("ko-KR");
+    }
+
+    function setStatus(text, kind) { status.textContent = text; status.className = kind || ""; }
+
+    function el(tag, cls, text) {
+      const e = document.createElement(tag);
+      if (cls) e.className = cls;
+      if (text !== undefined) e.textContent = text;
+      return e;
+    }
 
     async function loadEntries() {
       const res = await fetch(API + "?select=nickname,message,created_at&order=created_at.desc", { headers });
-      if (!res.ok) { status.textContent = "목록을 불러오지 못했어요."; return; }
+      if (!res.ok) { setStatus("목록을 불러오지 못했어요.", "err"); return; }
       const rows = await res.json();
       list.innerHTML = "";
+      count.textContent = rows.length + "개의 문장";
+      if (!rows.length) { list.appendChild(el("li", "empty", "아직 남겨진 문장이 없어요. 첫 문장을 남겨 보세요.")); return; }
       for (const row of rows) {
-        const li = document.createElement("li");
-        li.textContent = row.nickname + " · " + row.message;
+        const li = el("li");
+        const avatar = el("div", "avatar", [...row.nickname][0] || "?");
+        avatar.style.background = colorFor(row.nickname);
+        const body = el("div", "body");
+        const meta = el("div", "meta");
+        meta.append(el("span", "nick", row.nickname), el("span", "time", "· " + timeAgo(row.created_at)));
+        body.append(meta, el("div", "msg", row.message));
+        li.append(avatar, body);
         list.appendChild(li);
       }
     }
 
-    document.getElementById("form").addEventListener("submit", async (e) => {
+    $("message").addEventListener("input", (e) => { $("len").textContent = e.target.value.length; });
+
+    $("form").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const nickname = document.getElementById("nickname").value.trim();
-      const message = document.getElementById("message").value.trim();
+      const nickname = $("nickname").value.trim();
+      const message = $("message").value.trim();
       if (!nickname || !message) return;
-      status.textContent = "저장 중...";
+      $("save").disabled = true;
+      setStatus("저장 중...");
       const res = await fetch(API, {
         method: "POST",
         headers: { ...headers, Prefer: "return=minimal" },
         body: JSON.stringify({ nickname, message })
       });
-      if (!res.ok) { status.textContent = "저장하지 못했어요."; return; }
-      status.textContent = "저장했어요.";
+      $("save").disabled = false;
+      if (!res.ok) { setStatus("저장하지 못했어요.", "err"); return; }
+      setStatus("저장했어요.", "ok");
       e.target.reset();
+      $("len").textContent = "0";
       loadEntries();
     });
 
