@@ -74,8 +74,9 @@ function beforeView() {
 // ---------- 수업 ----------
 function classView() {
   const tabs = el("nav", { class: "steps", "aria-label": "수업 단계" }, STEPS.map(([name, min], i) => {
-    const n = i + 1, cls = n < openStep ? "done" : n === openStep ? "now" : "lock";
-    const tag = n < openStep ? "지난 단계" : n === openStep ? "지금" : "아직";
+    const n = i + 1, free = PREVIEW || !state;
+    const cls = free ? "" : n < openStep ? "done" : n === openStep ? "now" : "lock";
+    const tag = free ? "열림" : n < openStep ? "지난 단계" : n === openStep ? "지금" : "아직";
     return el("button", { type: "button", class: cls, "aria-current": n === step ? "step" : null, onclick: () => { step = n; render(); } }, el("small", {}, `0${n} · ${min}분 · ${tag}`), el("b", {}, name));
   }));
   const open = step <= openStep;
@@ -87,7 +88,7 @@ function classView() {
     "꼭 알 것 하나를 확인하고 과제를 받아 가세요.",
   ];
   const done = { 1: latest("intro"), 2: latest("concept"), 3: latest("lab"), 4: latest("resp"), 5: latest("quiz") }[step];
-  const chip = !open ? el("span", { class: "chip lock" }, "아직 열리지 않았어요 · 교수자가 열면 보여요") : done ? el("span", { class: "chip done" }, "제출함") : step === openStep ? el("span", { class: "chip now" }, "진행 중") : el("span", { class: "chip" }, "지난 단계 · 지금 해도 돼요");
+  const chip = !open ? el("span", { class: "chip lock" }, "아직 열리지 않았어요 · 교수자가 열면 보여요") : done ? el("span", { class: "chip done" }, "제출함") : (PREVIEW || !state) ? el("span", { class: "chip" }, "열림 · 자유롭게 진행") : step === openStep ? el("span", { class: "chip now" }, "진행 중") : el("span", { class: "chip" }, "지난 단계 · 지금 해도 돼요");
   const head = el("section", { class: "focus" }, el("div", { class: "num", "aria-hidden": "true" }, "0" + step),
     el("div", { class: "task" }, el("span", { class: "muted" }, `5단계 중 ${step}단계 · 예상 ${STEPS[step - 1][1]}분`), el("p", { class: "tt" }, tasks[step - 1]), el("div", {}, chip)));
   const body = open ? [stepBody1, stepBody2, stepBody3, stepBody4, stepBody5][step - 1]() : el("div", { class: "lockbox" }, "이 단계는 교수자가 열면 보여요. 지금은 열린 단계를 먼저 끝내요. (교수자는 현황판에서 단계를 열거나 '학생 화면 미리 보기'로 내용을 볼 수 있어요.)");
