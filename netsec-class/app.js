@@ -13,7 +13,7 @@ const STAGES = [
 
 let me = null;
 try { me = JSON.parse(localStorage.getItem(STORE) || "null"); } catch (e) { me = null; }
-let current = Number(location.hash.replace("#s", "")) || 3;
+let current = Number(location.hash.replace("#s", "")) || 1;
 let mySubs = [];
 
 function base() { return { class_code: me.class_code, team: me.team, nickname: me.nickname }; }
@@ -197,15 +197,5 @@ function stage3(root) {
   draw();
   loadTeam();
 }
-
-// 나머지 단계는 다음 버전에서 붙입니다.
-function placeholder(root, n) {
-  root.append(el("div", { class: "card" }, el("h2", {}, STAGES[n - 1].name), el("p", { class: "sub" }, "이 단계 화면은 준비 중이에요. 03 탐지 실습부터 진행해 주세요.")));
-}
-function stage1(r) { placeholder(r, 1); }
-function stage2(r) { placeholder(r, 2); }
-function stage4(r) { placeholder(r, 4); }
-function stage5(r) { placeholder(r, 5); }
-function stage6(r) { placeholder(r, 6); }
 
 start();
