@@ -1,72 +1,97 @@
-// 교수자 현황판 (읽기 전용)
-const STAGE_NAMES = ["01 도입", "02 공격 구조", "03 탐지", "04 방어 설계", "05 모의 대응", "06 정리"];
-const ROLE_NAMES = ["ID·권한", "네트워크", "탐지", "대응"];
-const codeIn = document.getElementById("code"), board = document.getElementById("board"), st = document.getElementById("st");
-let timer = null;
+// 교수자 현황판: 단원·단계 열기, 팀별 진행, 도움 요청
+const root = document.getElementById("app");
+const TKEY = "ns-teacher-v1";
+let conf = (() => { try { return JSON.parse(localStorage.getItem(TKEY) || "null"); } catch (e) { return null; } })() || { class_code: "", unit: "w1" };
+let state = null, events = [];
 
-function kwCounts(rows) {
-  const counts = {};
-  for (const r of rows) for (const d of r.payload?.diffs || []) for (const w of String(d).split(/[\s,.·/()"'!?~\-]+/)) {
-    const k = w.replace(/(은|는|이|가|을|를|에|의|로|으로|와|과|도|만|에서)$/, "").trim();
-    if (k.length >= 2) counts[k] = (counts[k] || 0) + 1;
-  }
-  return Object.entries(counts).sort((a, b) => b[1] - a[1]);
+function setupForm() {
+  const f = el("form", { class: "card id-form" }, el("h2", {}, "수업 코드 입력"),
+    el("p", { class: "muted" }, "학생들에게 알려 준 수업 코드를 적어요."),
+    el("label", {}, "수업 코드", el("input", { class: "fld", name: "c", required: true, maxlength: 20, value: conf.class_code })), el("button", { class: "btn" }, "현황판 열기"));
+  f.addEventListener("submit", (e) => { e.preventDefault(); conf.class_code = new FormData(f).get("c").trim().toUpperCase(); localStorage.setItem(TKEY, JSON.stringify(conf)); load(); });
+  return f;
 }
-
-function latestPer(rows, keyFn) { const m = {}; for (const r of rows) { const k = keyFn(r); if (!m[k]) m[k] = r; } return Object.values(m); }
 
 async function load() {
-  const code = codeIn.value.trim().toUpperCase();
-  if (!code) return setStatus(st, "수업 코드를 입력해 주세요.", "err");
-  localStorage.setItem("ns-teacher-code", code);
-  let rows;
-  try { rows = await sbSelect({ class_code: code }, "created_at.desc", 2000); } catch (e) { return setStatus(st, e.message, "err"); }
-  setStatus(st, `${new Date().toLocaleTimeString("ko-KR")} 갱신 · 제출 ${rows.length}건`, "ok");
-  const teams = [...new Set(rows.map((r) => r.team))].sort();
-  const people = (team, stage) => new Set(rows.filter((r) => r.team === team && r.stage === stage).map((r) => r.nickname)).size;
-  const members = (team) => new Set(rows.filter((r) => r.team === team).map((r) => r.nickname)).size;
-
-  const progress = el("div", { class: "card" }, el("h3", {}, "팀별 진행 현황 (제출한 인원 / 팀 인원)"),
-    teams.length ? el("div", { class: "scroll" }, el("table", { class: "t" },
-      el("thead", {}, el("tr", {}, el("th", {}, "팀"), STAGE_NAMES.map((s) => el("th", {}, s)))),
-      el("tbody", {}, teams.map((t) => el("tr", {}, el("td", {}, t), [1, 2, 3, 4, 5, 6].map((s) => el("td", {}, `${people(t, s)} / ${members(t)}`)))))))
-      : el("p", { class: "sub" }, "아직 제출이 없어요."));
-
-  const kw = kwCounts(latestPer(rows.filter((r) => r.stage === 1), (r) => r.team + "|" + r.nickname)).slice(0, 30);
-  const kwCard = el("div", { class: "card" }, el("h3", {}, "01 차이점 키워드"), el("div", { class: "kw" }, kw.length ? kw.map(([k, n]) => el("span", {}, k, el("i", {}, n))) : el("span", {}, "아직 없음")));
-
-  const det = latestPer(rows.filter((r) => r.stage === 3).sort((a, b) => Number(b.score) - Number(a.score)), (r) => r.team + "|" + r.nickname);
-  const detCard = el("div", { class: "card" }, el("h3", {}, "03 탐지 규칙 순위 (개인 최고 F1)"),
-    el("div", { class: "scroll" }, el("table", { class: "t" },
-      el("thead", {}, el("tr", {}, ["순위", "팀", "닉네임", "F1", "TP/FP/FN", "규칙"].map((h) => el("th", {}, h)))),
-      el("tbody", {}, det.map((r, i) => { const c = r.payload.rule;
-        const txt = `${c.c1.field} ${c.c1.op} ${c.c1.value}` + (c.useC2 && c.c2.value !== "" ? ` ${c.join} ${c.c2.field} ${c.c2.op} ${c.c2.value}` : "");
-        return el("tr", {}, el("td", {}, i + 1), el("td", {}, r.team), el("td", {}, r.nickname), el("td", {}, Number(r.score).toFixed(2)), el("td", {}, `${r.payload.tp}/${r.payload.fp}/${r.payload.fn}`), el("td", {}, txt)); })))));
-
-  const def = rows.filter((r) => r.stage === 4);
-  const defCard = el("div", { class: "card" }, el("h3", {}, "04 팀 방어 설계 역할 채움"),
-    el("div", { class: "scroll" }, el("table", { class: "t" },
-      el("thead", {}, el("tr", {}, el("th", {}, "팀"), ROLE_NAMES.map((r) => el("th", {}, r)))),
-      el("tbody", {}, teams.map((t) => el("tr", {}, el("td", {}, t), ROLE_NAMES.map((role) => {
-        const r = def.find((x) => x.team === t && x.payload.role === role);
-        return el("td", {}, r ? `${r.nickname} (${r.payload.checked.length}/4)` : "—");
-      })))))));
-
-  const drill = latestPer(rows.filter((r) => r.stage === 5), (r) => r.team + "|" + r.nickname);
-  const byTeam = teams.map((t) => { const rs = drill.filter((r) => r.team === t); return { t, n: rs.length,
-    b: rs.length ? rs.reduce((a, r) => a + Number(r.score), 0) / rs.length : 0,
-    s: rs.length ? rs.reduce((a, r) => a + Number(r.payload.avg_seconds), 0) / rs.length : 0 }; }).filter((x) => x.n);
-  const drillCard = el("div", { class: "card" }, el("h3", {}, "05 모의 대응 결과"),
-    el("table", { class: "t" }, el("thead", {}, el("tr", {}, ["팀", "제출 인원", "평균 차단 수", "평균 대응 시간"].map((h) => el("th", {}, h)))),
-      el("tbody", {}, byTeam.map((x) => el("tr", {}, el("td", {}, x.t), el("td", {}, x.n), el("td", {}, x.b.toFixed(1) + " / 4"), el("td", {}, x.s.toFixed(1) + "초"))))));
-
-  const acts = latestPer(rows.filter((r) => r.stage === 6), (r) => r.team + "|" + r.nickname);
-  const actCard = el("div", { class: "card" }, el("h3", {}, "06 내일 적용할 한 가지"),
-    el("div", { class: "list" }, acts.length ? acts.map((r) => el("div", { class: "item" }, el("b", {}, `${r.team} · ${r.nickname}`), " — ", r.payload.action)) : el("div", { class: "item" }, "아직 없음")));
-
-  board.replaceChildren(progress, el("div", { class: "grid2" }, kwCard, drillCard), detCard, defCard, actCard);
+  document.getElementById("top").replaceChildren(topbar("teacher"));
+  if (!conf.class_code) { root.replaceChildren(setupForm()); return; }
+  try {
+    state = await classState(conf.class_code);
+    if (state && !conf._picked) conf.unit = state.unit;
+    events = await sbGet("ns_events", { class_code: conf.class_code, unit: conf.unit }, "created_at.desc", 2000);
+  } catch (e) { root.replaceChildren(el("p", { class: "status err" }, e.message)); return; }
+  render();
 }
 
-document.getElementById("load").addEventListener("click", () => { load(); clearInterval(timer); timer = setInterval(load, 10000); });
-codeIn.value = localStorage.getItem("ns-teacher-code") || "";
-if (codeIn.value) { load(); timer = setInterval(load, 10000); }
+async function setState(unit, open, st) {
+  try { st.textContent = "바꾸는 중…"; await sbAdd("ns_class_state", { class_code: conf.class_code, unit, open_step: open }); conf.unit = unit; conf._picked = false; await load(); }
+  catch (e) { st.textContent = e.message; st.className = "status err"; }
+}
+
+function render() {
+  const u = unitById(conf.unit);
+  const live = state && state.unit === u.id;
+  const open = live ? state.open_step : 0;
+  const st = el("p", { class: "status", role: "status" });
+  const sel = el("select", { class: "fld", style: "min-height:44px" }, UNITS.map((x) => el("option", { value: x.id, selected: x.id === u.id }, `${unitLabel(x)} · ${x.title}`)));
+  sel.addEventListener("change", () => { conf.unit = sel.value; conf._picked = true; localStorage.setItem(TKEY, JSON.stringify({ class_code: conf.class_code, unit: conf.unit })); load(); });
+
+  // 팀·학생별 최신 기록
+  const last = {};
+  for (const e of events) { const k = `${e.team}|${e.nickname}|${e.kind}`; if (!last[k]) last[k] = e; }
+  const teams = [...new Set(events.map((e) => e.team))].sort((a, b) => a.localeCompare(b, "ko", { numeric: true }));
+  const members = (t) => [...new Set(events.filter((e) => e.team === t).map((e) => e.nickname))];
+  const count = (t, kind) => members(t).filter((n) => last[`${t}|${n}|${kind}`]).length;
+  const best = (t, kind) => Math.max(0, ...members(t).map((n) => (last[`${t}|${n}|${kind}`] || { payload: { done: [] } }).payload.done.length));
+  const help = events.filter((e) => e.kind === "help");
+  const lastHelp = (t) => help.find((h) => h.team === t);
+  const respOf = (t) => members(t).map((n) => last[`${t}|${n}|resp`]).filter(Boolean)[0];
+  const total = u.lab.classItems.length || 1;
+  const allNames = [...new Set(events.map((e) => e.team + "|" + e.nickname))];
+  const preN = allNames.filter((k) => last[k + "|pre"]).length;
+
+  const kpis = el("section", { class: "kpis", "aria-label": "요약" },
+    el("div", { class: "card kpi" }, el("span", {}, "사전 질문 답한 학생"), el("b", {}, `${preN} / ${allNames.length}명`)),
+    el("div", { class: "card kpi" }, el("span", {}, "실습 수업 단계 마친 팀"), el("b", {}, `${teams.filter((t) => best(t, "lab") >= total).length} / ${teams.length}팀`)),
+    el("div", { class: "card kpi" }, el("span", {}, "대응 흐름 제출 팀"), el("b", {}, `${teams.filter((t) => respOf(t)).length} / ${teams.length}팀`)),
+    el("div", { class: "card kpi", style: help.length ? "background:var(--org-t);border-color:#F3C1A6" : "" }, el("span", {}, "도움 요청"), el("b", { class: help.length ? "warn-t" : "" }, `${new Set(help.map((h) => h.team)).size}팀`)));
+
+  const table = el("table", { class: "t" },
+    el("thead", {}, el("tr", {}, ["팀", "사전 질문", "01 도입", "02 개념", "03 실습", "04 대응 흐름", "05 퀴즈", "수업 후 확인", "도움 요청"].map((h, i) => el("th", { scope: "col", style: i === 0 ? "width:8%" : null }, h)))),
+    el("tbody", {}, teams.length ? teams.map((t) => {
+      const m = members(t).length, labN = best(t, "lab"), h = lastHelp(t);
+      const checks = members(t).map((n) => last[`${t}|${n}|check`]).filter(Boolean);
+      return el("tr", { style: h ? "background:var(--amb-t)" : null },
+        el("th", { scope: "row" }, t),
+        el("td", {}, `${count(t, "pre")} / ${m}명`), el("td", {}, `${count(t, "intro")} / ${m}`), el("td", {}, `${count(t, "concept")} / ${m}`),
+        el("td", { class: labN >= total ? "ok-t" : labN ? "now-t" : "" }, u.id === "c10" ? "웹 프로그램" : `${labN} / ${total}`),
+        el("td", { class: respOf(t) ? "ok-t" : "" }, respOf(t) ? "제출" : "—"),
+        el("td", {}, `${members(t).filter((n) => (last[`${t}|${n}|quiz`] || {}).payload?.correct).length} / ${m} 정답`),
+        el("td", { class: checks.length ? (checks.every((c) => c.payload.pass) ? "ok-t" : "warn-t") : "" }, checks.length ? `${checks.length}명 · ${checks.filter((c) => c.payload.pass).length}명 실패 0` : "—"),
+        el("td", { class: h ? "warn-t" : "" }, h ? h.payload.text : ""));
+    }) : el("tr", {}, el("td", { colspan: 9 }, "아직 이 단원에 제출한 학생이 없어요."))));
+
+  const ctl = el("section", { class: "card" }, el("h2", { style: "font-size:17px" }, "단계 진행"),
+    el("p", { class: "muted" }, live ? `학생 주차 페이지에 열린 단계: ${open ? "0" + open + " " + STEPS[open - 1][0] : "수업 전"}` : "이 단원은 지금 수업 중이 아니에요. 아래 버튼을 누르면 이 단원이 '이번 주'가 돼요."),
+    el("div", { class: "stepctl" }, STEPS.map(([n], i) => el("button", { type: "button", class: live && open === i + 1 ? "on" : "", onclick: () => setState(u.id, i + 1, st) }, `0${i + 1}`))),
+    el("div", { style: "display:flex;flex-wrap:wrap;gap:8px" },
+      live && open < 5 ? el("button", { class: "btn", type: "button", onclick: () => setState(u.id, open + 1, st) }, `0${open + 1} ${STEPS[open][0]}(으)로 넘기기`) : null,
+      el("button", { class: "btn ghost", type: "button", onclick: () => setState(u.id, 0, st) }, live ? "수업 전 상태로" : "이번 주로 지정")), st);
+
+  const resps = teams.map((t) => [t, respOf(t)]).filter(([, r]) => r);
+  const respBox = el("section", { class: "card" }, el("h2", { style: "font-size:17px" }, "팀별 대응 흐름"),
+    resps.length ? resps.map(([t, r]) => el("div", { style: "font-size:14px;border-top:1px solid #E6EBEF;padding-top:8px" }, el("b", {}, t), el("div", {}, el("span", { class: "d-t" }, "탐지 "), r.payload.detect), el("div", {}, el("span", { class: "k-t" }, "차단 "), r.payload.block), el("div", {}, el("span", { class: "r-t" }, "복구 "), r.payload.recover))) : el("p", { class: "muted" }, "아직 없어요."));
+
+  root.replaceChildren(
+    el("div", { style: "display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px" },
+      el("div", { style: "display:flex;flex-direction:column;gap:6px" }, el("span", { class: "mono muted", style: "font-size:13px" }, `수업 코드 ${conf.class_code}${live ? " · 지금 수업 중" : ""}`), el("h1", {}, "수업 현황판")),
+      el("label", { style: "min-width:min(360px,100%)" }, "단원", sel)),
+    kpis,
+    el("div", { class: "row" },
+      el("section", { class: "card grow" }, el("h2", {}, "팀별 진행"), el("div", { class: "scroll" }, table)),
+      el("aside", { class: "side" }, ctl, respBox,
+        el("section", { class: "card dark" }, el("h2", { style: "font-size:16px" }, "자주 막히는 곳"), el("p", { class: "muted" }, `실습편 실습 ${u.ch || "0부"} 끝의 "자주 생기는 문제"를 같이 펴 두세요.`)),
+        el("button", { class: "btn ghost", type: "button", onclick: () => { conf.class_code = ""; localStorage.removeItem(TKEY); load(); } }, "수업 코드 바꾸기"))));
+}
+load();
+setInterval(() => { if (conf.class_code && !document.activeElement?.matches?.("select,input")) load(); }, 15000);

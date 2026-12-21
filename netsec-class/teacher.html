@@ -1,29 +1,18 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ko">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>교수자 현황판 · AI 에이전트 공격 방어 실습</title>
-  <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>교수자 현황판 · 네트워크 보안</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="ui.css">
 </head>
 <body>
-  <div class="wrap">
-    <header class="top">
-      <h1>교수자 현황판</h1>
-      <div class="who"><a href="./">학습자 화면으로</a></div>
-    </header>
-    <div class="card">
-      <div class="row">
-        <input type="text" id="code" maxlength="20" placeholder="수업 코드 (예: NS2026)">
-        <button class="btn" id="load" style="flex:0 0 auto">현황 보기</button>
-        <span class="status" id="st"></span>
-      </div>
-      <p class="sub" style="margin:10px 0 0">10초마다 자동으로 새로고침해요. 이 화면은 읽기 전용이에요.</p>
-    </div>
-    <div id="board"></div>
-  </div>
-  <script src="common.js"></script>
-  <script src="teacher.js"></script>
+<div id="top"></div>
+<main id="app"><p class="muted">불러오는 중…</p></main>
+<script src="data.js"></script>
+<script src="core.js"></script>
+<script src="teacher.js"></script>
 </body>
 </html>
