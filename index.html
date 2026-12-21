@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>한 문장 방명록</title>
+  <style>
+    body { font-family: sans-serif; max-width: 560px; margin: 40px auto; padding: 0 16px; }
+    input { display: block; width: 100%; box-sizing: border-box; margin: 6px 0 12px; padding: 8px; }
+    li { margin: 6px 0; }
+  </style>
+</head>
+<body>
+  <h1>한 문장 방명록</h1>
+
+  <form id="form">
+    <label>가상 닉네임
+      <input id="nickname" maxlength="30" required>
+    </label>
+    <label>남길 한 문장
+      <input id="message" maxlength="200" required>
+    </label>
+    <button type="submit">저장</button>
+    <span id="status"></span>
+  </form>
+
+  <h2>저장된 목록</h2>
+  <ul id="list"></ul>
+
+  <script>
+    // Supabase 공개(publishable) 키 — 브라우저에 노출되어도 되는 키입니다. 접근은 테이블의 RLS 정책으로 제한됩니다.
+    const SUPABASE_URL = "https://vonyoyqbuzfpopdynprw.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_EYYgKj3tVk45ArPdj-5HcA_48p-UQ6F";
+    const API = SUPABASE_URL + "/rest/v1/guestbook";
+    const headers = {
+      apikey: SUPABASE_KEY,
+      "Content-Type": "application/json"
+    };
+
+    const list = document.getElementById("list");
+    const status = document.getElementById("status");
+
+    async function loadEntries() {
+      const res = await fetch(API + "?select=nickname,message,created_at&order=created_at.desc", { headers });
+      if (!res.ok) { status.textContent = "목록을 불러오지 못했어요."; return; }
+      const rows = await res.json();
+      list.innerHTML = "";
+      for (const row of rows) {
+        const li = document.createElement("li");
+        li.textContent = row.nickname + " · " + row.message;
+        list.appendChild(li);
+      }
+    }
+
+    document.getElementById("form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const nickname = document.getElementById("nickname").value.trim();
+      const message = document.getElementById("message").value.trim();
+      if (!nickname || !message) return;
+      status.textContent = "저장 중...";
+      const res = await fetch(API, {
+        method: "POST",
+        headers: { ...headers, Prefer: "return=minimal" },
+        body: JSON.stringify({ nickname, message })
+      });
+      if (!res.ok) { status.textContent = "저장하지 못했어요."; return; }
+      status.textContent = "저장했어요.";
+      e.target.reset();
+      loadEntries();
+    });
+
+    loadEntries();
+  </script>
+</body>
+</html>
