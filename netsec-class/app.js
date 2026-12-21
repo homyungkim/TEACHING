@@ -172,7 +172,23 @@ function stage3(root) {
 
   const teamCard = el("div", { class: "card" }, el("h3", {}, `③ ${me.team} 제출 결과`), el("p", { class: "sub" }, "팀원 규칙을 비교하고 가장 좋은 규칙을 팀 규칙으로 고르세요."), teamBox);
 
-  root.append(envCard, ruleCard, teamCard);
+  // 0) 02에서 고른 전술 → 이 로그에서 보이는 징후 (저학년용: 처음부터 힌트 공개)
+  const myMap = mySubs.find((x) => x.stage === 2)?.payload?.map;
+  const mapCard = el("div", { class: "card" },
+    el("h3", {}, "내 공격 지도와 로그 징후"),
+    myMap
+      ? [el("p", { class: "sub" }, "02에서 내가 고른 전술이 이 로그에서는 어떤 숫자로 나타나는지 정리했어요. 아래 필드를 규칙에 써 보세요."),
+         el("div", { class: "scroll", style: "max-height:none" }, el("table", { class: "t" },
+           el("thead", {}, el("tr", {}, ["킬체인 단계", "내가 고른 전술", "로그에서 보이는 징후", "써 볼 필드"].map((h) => el("th", {}, h)))),
+           el("tbody", {}, myMap.map((m) => {
+             const sig = TACTIC_SIGNAL[m.tactic] || ["", []];
+             return el("tr", {}, el("td", {}, m.phase, m.parallel ? " ⇉" : ""), el("td", {}, (m.tactic || "-").replace(/\(.*\)/, ""), el("br"), el("span", { class: "m" }, TACTIC_INFO[m.tactic]?.[0] || "")),
+               el("td", {}, sig[0]), el("td", {}, sig[1].length ? sig[1].map((f) => FIELDS[f].label).join(", ") : "—"));
+           })))),
+         el("p", { class: "sub", style: "margin-top:12px" }, "⇉ 표시(병렬)가 많을수록 동시 세션 수가 커져요. 서로 다른 단계의 징후를 OR로 묶으면 한 징후를 피한 에이전트도 잡을 수 있어요.")]
+      : el("div", { class: "fb warn" }, "02 공격 구조를 먼저 제출하면 여기에 내 공격 지도와 로그 징후가 연결되어 나와요. 02 탭에서 제출한 뒤 다시 오세요."));
+
+  root.append(mapCard, envCard, ruleCard, teamCard);
 
   let result = null;
   function readRule() {
@@ -191,7 +207,7 @@ function stage3(root) {
       return el("tr", { class: cls }, el("td", {}, r.session), el("td", { class: "opt" }, r.src_ip), el("td", { class: "opt" }, r.user_agent),
         el("td", {}, r.avg_interval_ms), el("td", {}, r.concurrent_sessions), el("td", {}, r.endpoints_per_min), el("td", {}, r.error_rate_pct),
         el("td", {}, hit ? "경보" : ""),
-        el("td", {}, showLabels.checked ? el("span", { class: "pill " + (atk ? "atk" : "ok") }, atk ? "공격" : "정상", " · ", r.note) : "?"));
+        el("td", {}, showLabels.checked ? el("span", { class: "pill " + (atk ? "atk" : "ok") }, atk ? "공격" : "정상", " · ", r.note, r.phase ? ` · ${r.phase} 단계` : "") : "?"));
     }));
     if (!result) {
       stats.replaceChildren(el("div", { class: "stat", style: "grid-column:1/-1" }, el("span", {}, "조건 1의 임계값을 입력하면 결과가 바로 나와요")));
@@ -202,8 +218,15 @@ function stage3(root) {
       s((result.precision * 100).toFixed(0) + "%", "정밀도"), s((result.recall * 100).toFixed(0) + "%", "재현율"), s(result.f1.toFixed(2), "F1"));
     const msgs = [];
     if (result.fn === 0 && result.fp === 0) msgs.push(["good", "완벽해요! 공격 세션을 모두 잡았고 정상 세션에는 경보가 없어요."]);
-    if (result.fn > 0) msgs.push(["warn", `놓친 공격 세션이 ${result.fn}개 있어요(황토색 행). 사람처럼 느리게 위장하거나 세션 수를 줄인 에이전트일 수 있어요. 다른 징후를 OR 조건으로 더해 보세요.`]);
-    if (result.fp > 0) msgs.push(["bad", `정상 세션 ${result.fp}개에 경보가 울렸어요(빨간 행). 헬스체크·백업 같은 정상 자동화도 빠르게 요청해요. AND 조건으로 좁혀 보세요.`]);
+    if (result.fn > 0) {
+      const missed = LOGS.filter((r, i) => r.label === "attack" && !result.flags[i]);
+      const tips = [];
+      if (missed.some((r) => r.phase.includes("방어 회피"))) tips.push("방어 회피(느리게 요청하거나 세션 수를 줄임)로 징후 하나를 피한 에이전트예요. 다른 징후를 OR로 더해 보세요.");
+      if (missed.some((r) => r.phase.includes("유출"))) tips.push("정찰을 마치고 측면 이동·유출 단계로 넘어가 탐색을 멈춘 에이전트예요. 엔드포인트 수 대신 동시 세션 수를 함께 보세요.");
+      if (missed.some((r) => r.phase === "정찰")) tips.push("정찰 중인 서브에이전트예요. 임계값이 너무 엄격하지 않은지 확인해 보세요.");
+      msgs.push(["warn", `놓친 공격 세션 ${result.fn}개(황토색 행): ${missed.map((r) => `${r.session}(${r.phase} 단계)`).join(", ")}. ${tips.join(" ")}`]);
+    }
+    if (result.fp > 0) msgs.push(["bad", `정상 세션 ${result.fp}개에 경보가 울렸어요(빨간 행). 헬스체크·백업 같은 정상 자동화도 빠르게 요청해요. 공격이 아니라 방어 쪽 시스템이에요. AND 조건으로 좁혀 보세요.`]);
     fb.replaceChildren(...msgs.map(([k, m]) => el("div", { class: "fb " + k }, m)));
     sigma.textContent = ruleToSigma(rule, `${me.team} ${me.nickname} 탐지 규칙`);
     subBtn.disabled = false;

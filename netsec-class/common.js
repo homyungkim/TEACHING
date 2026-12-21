@@ -58,16 +58,16 @@ function buildLogs() {
   for (let i = 0; i < 26; i++) logs.push({
     src_ip: `198.51.100.${between(10, 250)}`, user_agent: humanUA[i % humanUA.length],
     avg_interval_ms: between(900, 7000), concurrent_sessions: between(1, 2), endpoints_per_min: between(1, 7),
-    error_rate_pct: between(0, 7), label: "normal", note: "사람 사용자" });
-  logs.push({ src_ip: "192.0.2.10", user_agent: "kube-probe/1.31", avg_interval_ms: 200, concurrent_sessions: 1, endpoints_per_min: 1, error_rate_pct: 0, label: "normal", note: "정상 자동화(헬스체크)" });
-  logs.push({ src_ip: "192.0.2.11", user_agent: "backup-sync/2.4", avg_interval_ms: 320, concurrent_sessions: 3, endpoints_per_min: 3, error_rate_pct: 1, label: "normal", note: "정상 자동화(백업 동기화)" });
+    error_rate_pct: between(0, 7), label: "normal", note: "사람 사용자", phase: "" });
+  logs.push({ src_ip: "192.0.2.10", user_agent: "kube-probe/1.31", avg_interval_ms: 200, concurrent_sessions: 1, endpoints_per_min: 1, error_rate_pct: 0, label: "normal", note: "정상 자동화(헬스체크)", phase: "" });
+  logs.push({ src_ip: "192.0.2.11", user_agent: "backup-sync/2.4", avg_interval_ms: 320, concurrent_sessions: 3, endpoints_per_min: 3, error_rate_pct: 1, label: "normal", note: "정상 자동화(백업 동기화)", phase: "" });
   for (let i = 0; i < 9; i++) logs.push({
     src_ip: `203.0.113.${between(10, 250)}`, user_agent: agentUA[i % agentUA.length],
     avg_interval_ms: between(35, 380), concurrent_sessions: between(5, 16), endpoints_per_min: between(18, 60),
-    error_rate_pct: between(12, 45), label: "attack", note: "AI 에이전트(서브에이전트)" });
-  logs.push({ src_ip: "203.0.113.77", user_agent: "Chrome/131 (Windows)", avg_interval_ms: 1400, concurrent_sessions: 9, endpoints_per_min: 22, error_rate_pct: 18, label: "attack", note: "AI 에이전트(느리게 위장)" });
-  logs.push({ src_ip: "203.0.113.78", user_agent: "Chrome/131 (macOS)", avg_interval_ms: 650, concurrent_sessions: 2, endpoints_per_min: 35, error_rate_pct: 26, label: "attack", note: "AI 에이전트(세션 수 위장)" });
-  logs.push({ src_ip: "203.0.113.79", user_agent: "python-httpx/0.27", avg_interval_ms: 90, concurrent_sessions: 12, endpoints_per_min: 6, error_rate_pct: 4, label: "attack", note: "AI 에이전트(정찰 후 유출 단계)" });
+    error_rate_pct: between(12, 45), label: "attack", note: "AI 에이전트(서브에이전트)", phase: "정찰" });
+  logs.push({ src_ip: "203.0.113.77", user_agent: "Chrome/131 (Windows)", avg_interval_ms: 1400, concurrent_sessions: 9, endpoints_per_min: 22, error_rate_pct: 18, label: "attack", note: "AI 에이전트(느리게 위장)", phase: "정찰 + 방어 회피" });
+  logs.push({ src_ip: "203.0.113.78", user_agent: "Chrome/131 (macOS)", avg_interval_ms: 650, concurrent_sessions: 2, endpoints_per_min: 35, error_rate_pct: 26, label: "attack", note: "AI 에이전트(세션 수 위장)", phase: "정찰 + 방어 회피" });
+  logs.push({ src_ip: "203.0.113.79", user_agent: "python-httpx/0.27", avg_interval_ms: 90, concurrent_sessions: 12, endpoints_per_min: 6, error_rate_pct: 4, label: "attack", note: "AI 에이전트(정찰 후 유출 단계)", phase: "측면 이동·유출" });
   // 섞기
   for (let i = logs.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [logs[i], logs[j]] = [logs[j], logs[i]]; }
   logs.forEach((l, i) => (l.session = "S" + String(i + 1).padStart(2, "0")));

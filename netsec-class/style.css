@@ -166,3 +166,16 @@ table.logs td:not(:last-child) { white-space: nowrap; }
 @media (max-width: 600px) { table.logs td:not(:last-child) { white-space: normal; } }
 .card > h2 + .sub { max-width: none; }
 .scen { border-top: 0; padding-top: 0; }
+.tinfo { font-size: 14px; color: var(--ink2); line-height: 1.5; margin-top: 6px; }
+.tinfo:empty { display: none; }
+td .m { color: var(--muted); font-size: 13px; }
+@media (max-width: 600px) {
+  table.maptable, table.maptable tbody { display: block; }
+  table.maptable thead { display: none; }
+  table.maptable tr { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; padding: 12px 0; border-bottom: 1px solid var(--hair); }
+  table.maptable td { border: 0; padding: 0; }
+  table.maptable td:nth-child(1) { font-weight: 700; font-size: 15px; align-self: center; }
+  table.maptable td:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
+  table.maptable td:nth-child(3) { grid-column: 2; grid-row: 1; display: flex; align-items: center; gap: 6px; font-size: 14px; }
+  table.maptable td:nth-child(3)::before { content: "병렬"; color: var(--ink2); }
+}

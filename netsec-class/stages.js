@@ -43,6 +43,42 @@ function stage1(root) {
 // ---------------- 02 공격 구조 분해 ----------------
 const KILLCHAIN = ["정찰", "초기 접근", "실행·권한 상승", "측면 이동", "지속성 확보", "수집·유출"];
 const TACTICS = ["Reconnaissance(정찰)", "Resource Development(자원 개발)", "Initial Access(초기 접근)", "Execution(실행)", "Persistence(지속성)", "Privilege Escalation(권한 상승)", "Defense Evasion(방어 회피)", "Credential Access(자격 증명 접근)", "Discovery(탐색)", "Lateral Movement(측면 이동)", "Collection(수집)", "Command and Control(명령·제어)", "Exfiltration(유출)", "Impact(영향)"];
+// 저학년용 쉬운 설명: 전술 → [쉬운 말, 도둑 비유]
+const TACTIC_INFO = {
+  "Reconnaissance(정찰)": ["들어가기 전에 겉에서 살피기", "건물 밖에서 출입문과 CCTV 위치를 관찰"],
+  "Resource Development(자원 개발)": ["공격 도구와 기반 준비", "공구, 위조 출입증, 도주 차량 마련"],
+  "Initial Access(초기 접근)": ["처음 안으로 들어가기", "열린 창문이나 고장 난 문으로 진입"],
+  "Execution(실행)": ["안에서 내 도구 작동시키기", "들어가서 가져온 공구를 꺼내 씀"],
+  "Persistence(지속성)": ["쫓겨나도 다시 들어올 길 만들기", "열쇠를 복사해 두거나 뒷문을 몰래 열어 둠"],
+  "Privilege Escalation(권한 상승)": ["더 높은 권한 얻기", "청소원 출입증으로 시작해 관리실 마스터키 손에 넣기"],
+  "Defense Evasion(방어 회피)": ["들키지 않기", "CCTV 사각지대로 다니고 발자국 지우기"],
+  "Credential Access(자격 증명 접근)": ["비밀번호·열쇠 훔치기", "경비실 열쇠함에서 열쇠 꾸러미를 꺼냄"],
+  "Discovery(탐색)": ["안에서 구조 파악하기", "건물 안 평면도를 보고 금고 위치 확인"],
+  "Lateral Movement(측면 이동)": ["옆 시스템으로 옮겨 가기", "훔친 열쇠로 다른 사무실 문을 차례로 엶"],
+  "Collection(수집)": ["가져갈 것 모으기", "서류와 귀중품을 가방에 담음"],
+  "Command and Control(명령·제어)": ["바깥과 연락하기", "무전기로 바깥 공범과 지시를 주고받음"],
+  "Exfiltration(유출)": ["밖으로 빼내기", "가방을 들고 건물 밖으로 나감"],
+  "Impact(영향)": ["망가뜨리거나 못 쓰게 하기", "물건을 부수거나 문을 잠가 아무도 못 들어가게 함"],
+};
+
+// 전술 → 03 웹 서버 로그에서 보이는 징후와 쓸 만한 필드
+const TACTIC_SIGNAL = {
+  "Reconnaissance(정찰)": ["짧은 시간에 많은 경로를 훑고, 없는 경로라 오류 응답이 늘어요.", ["endpoints_per_min", "error_rate_pct"]],
+  "Discovery(탐색)": ["짧은 시간에 많은 경로를 훑고, 없는 경로라 오류 응답이 늘어요.", ["endpoints_per_min", "error_rate_pct"]],
+  "Initial Access(초기 접근)": ["여러 취약점을 동시에 시도해서 오류 응답과 세션이 늘어요.", ["error_rate_pct", "concurrent_sessions"]],
+  "Execution(실행)": ["여러 취약점을 동시에 시도해서 오류 응답과 세션이 늘어요.", ["error_rate_pct", "concurrent_sessions"]],
+  "Credential Access(자격 증명 접근)": ["로그인·권한 요청이 사람보다 훨씬 빠르게 반복돼요.", ["avg_interval_ms"]],
+  "Privilege Escalation(권한 상승)": ["로그인·권한 요청이 사람보다 훨씬 빠르게 반복돼요.", ["avg_interval_ms"]],
+  "Lateral Movement(측면 이동)": ["한 출발지에서 세션이 여러 개 동시에 열려요.", ["concurrent_sessions"]],
+  "Persistence(지속성)": ["한 출발지에서 세션이 여러 개 동시에 열려요.", ["concurrent_sessions"]],
+  "Collection(수집)": ["탐색은 멈추고, 세션을 여러 개 연 채 빠른 요청만 이어져요.", ["concurrent_sessions", "avg_interval_ms"]],
+  "Exfiltration(유출)": ["탐색은 멈추고, 세션을 여러 개 연 채 빠른 요청만 이어져요.", ["concurrent_sessions", "avg_interval_ms"]],
+  "Command and Control(명령·제어)": ["탐색은 멈추고, 세션을 여러 개 연 채 빠른 요청만 이어져요.", ["concurrent_sessions", "avg_interval_ms"]],
+  "Defense Evasion(방어 회피)": ["사람처럼 느리게 요청하거나 세션 수를 줄여 숨어요. 징후 하나만 보면 놓쳐요.", []],
+  "Resource Development(자원 개발)": ["공격 준비 단계라 이 웹 서버 로그에는 잘 드러나지 않아요.", []],
+  "Impact(영향)": ["서비스 장애처럼 결과가 크게 드러나지만, 이 로그의 세션 징후로는 잘 보이지 않아요.", []],
+};
+
 const REF_MAP = [["Reconnaissance(정찰)", true], ["Initial Access(초기 접근)", true], ["Privilege Escalation(권한 상승)", false], ["Lateral Movement(측면 이동)", true], ["Persistence(지속성)", true], ["Exfiltration(유출)", false]];
 
 function stage2(root) {
@@ -50,7 +86,10 @@ function stage2(root) {
   const rows = KILLCHAIN.map((phase, i) => {
     const sel = el("select", {}, el("option", { value: "" }, "전술 선택"), TACTICS.map((t) => el("option", { value: t, selected: last?.[i]?.tactic === t }, t)));
     const par = el("input", { type: "checkbox", checked: !!last?.[i]?.parallel });
-    return { phase, sel, par };
+    const info = el("div", { class: "tinfo" });
+    const showInfo = () => { const t = TACTIC_INFO[sel.value]; info.textContent = t ? `${t[0]}. 비유: ${t[1]}` : ""; };
+    sel.addEventListener("change", showInfo); showInfo();
+    return { phase, sel, par, info };
   });
   const st = el("span", { class: "status" });
   const ref = el("div");
@@ -77,9 +116,9 @@ function stage2(root) {
   }
   root.append(
     el("div", { class: "card" }, el("h2", {}, "02 공격 구조 분해"),
-      el("p", { class: "sub" }, "가상 사건: 공격자가 목표만 정하자, 오케스트레이터 에이전트가 서브에이전트들에게 정찰·취약점 확인·자격 증명 수집·측면 이동을 나눠 맡겼다. 서브에이전트들은 결과를 공유하며 동시에 움직였고, 사람이 2주 걸릴 일을 10시간 만에 끝냈다. 각 단계에 맞는 ATT&CK 전술을 고르고, 병렬로 실행됐을 단계에 체크하세요."),
-      el("table", { class: "t" }, el("thead", {}, el("tr", {}, el("th", {}, "킬체인 단계"), el("th", {}, "ATT&CK 전술"), el("th", {}, "병렬 실행"))),
-        el("tbody", {}, rows.map((r) => el("tr", {}, el("td", {}, r.phase), el("td", { style: "min-width:240px" }, r.sel), el("td", { class: "center" }, r.par))))),
+      el("p", { class: "sub" }, "가상 사건: 공격자가 목표만 정하자, 오케스트레이터 에이전트가 서브에이전트들에게 정찰·취약점 확인·자격 증명 수집·측면 이동을 나눠 맡겼다. 서브에이전트들은 결과를 공유하며 동시에 움직였고, 사람이 2주 걸릴 일을 10시간 만에 끝냈다. 각 단계에 맞는 ATT&CK 전술을 고르고, 병렬로 실행됐을 단계에 체크하세요. 전술을 고르면 아래에 쉬운 설명과 비유가 나와요."),
+      el("table", { class: "t maptable" }, el("thead", {}, el("tr", {}, el("th", {}, "킬체인 단계"), el("th", {}, "ATT&CK 전술"), el("th", {}, "병렬 실행"))),
+        el("tbody", {}, rows.map((r) => el("tr", {}, el("td", {}, r.phase), el("td", { style: "min-width:240px" }, r.sel, r.info), el("td", { class: "center" }, r.par))))),
       el("div", { class: "row", style: "margin-top:12px" }, el("button", { class: "btn green", onclick: () => {
         if (rows.some((r) => !r.sel.value)) return setStatus(st, "모든 단계의 전술을 골라 주세요.", "err");
         const map = rows.map((r) => ({ phase: r.phase, tactic: r.sel.value, parallel: r.par.checked }));
