@@ -112,3 +112,17 @@ details.card summary{cursor:pointer;font-weight:700;min-height:28px}
 .stepctl button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:#fff;padding:10px 6px;font-size:14px;min-height:44px}
 .stepctl button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 @media (max-width:720px){.steps{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}.steps button{padding:8px 6px}.steps button small{display:none}.steps button b{font-size:13px}.prog{gap:3px}.prog li{font-size:11px}.frame{grid-template-columns:1fr}.phases button span{font-size:15px}}
+/* 안내 띠·나가기·발표 모드 */
+.banner{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;border-radius:12px;padding:12px 16px;font-size:15px}
+.banner.err{background:var(--org-t);color:#7C2D12;border:1px solid #F3C1A6}
+.banner.info{background:var(--blue-t);color:#1E3A8A;border:1px solid #BFD0F5}
+.banner .btn{padding:8px 14px;min-height:40px}
+.linkbtn{background:transparent;border:1px solid #5E7387;color:#fff;border-radius:8px;padding:6px 10px;margin-left:10px;font:inherit;font-size:13px;cursor:pointer;min-height:36px}
+.linkbtn:hover{background:var(--ink2)}
+.present{position:fixed;inset:0;background:var(--ink);color:#fff;z-index:50;overflow:auto;padding:28px;display:flex;flex-direction:column;gap:20px}
+.present-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}
+.present-head h2{font-size:28px}
+.present-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
+.pcard{background:#16324A;border:1px solid #2B4660;border-radius:14px;padding:20px;font-size:22px;line-height:1.5;display:flex;flex-direction:column;gap:6px}
+.pcard p{margin:0}.pcard small{font-size:14px;color:var(--mint)}
+.present .d-t{color:#9DB8FF}.present .k-t{color:#F6B99B}.present .r-t{color:var(--mint)}
