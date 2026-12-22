@@ -119,3 +119,27 @@ const draftKey = (me, unit, kind) => `ns-draft:${me.class_code}:${me.team}:${me.
 function getDraft(me, unit, kind) { try { return JSON.parse(localStorage.getItem(draftKey(me, unit, kind)) || "null"); } catch (e) { return null; } }
 function setDraft(me, unit, kind, v) { try { localStorage.setItem(draftKey(me, unit, kind), JSON.stringify({ v, at: Date.now() })); } catch (e) {} }
 function clearDraft(me, unit, kind) { localStorage.removeItem(draftKey(me, unit, kind)); }
+
+// ---------- 바깥 공개 자료 ----------
+// 시간 제한이 있는 fetch(JSON)
+async function getJson(url, opts = {}, ms = 12000) {
+  const ac = new AbortController(); const t = setTimeout(() => ac.abort(), ms);
+  try { const r = await fetch(url, { ...opts, signal: ac.signal }); const b = await r.json().catch(() => null); if (!r.ok) throw new Error((b && b.error) || `응답 오류 ${r.status}`); return b; }
+  catch (e) { throw new Error(e.name === "AbortError" ? "응답이 늦어요. 잠시 뒤 다시 눌러 주세요." : e.message || "불러오지 못했어요."); }
+  finally { clearTimeout(t); }
+}
+// CISA KEV: 서버(ns-kev)가 하루 한 번 받아 둔 것을 장 주제별로 3건
+const kevFor = (unitId) => getJson(`${SB_URL}/functions/v1/ns-kev?unit=${encodeURIComponent(unitId)}`, { headers: { apikey: SB_KEY } });
+// 영어 취약점 이름 → 쉬운 한국어 유형
+const VULN_KO = [
+  [/OS Command Injection/i, "운영체제 명령 주입"], [/Command Injection/i, "명령 주입"], [/SQL Injection/i, "SQL 주입"], [/Code Injection/i, "코드 주입"],
+  [/Remote Code Execution/i, "원격 코드 실행"], [/Authentication Bypass|Missing Authentication|Improper Authentication/i, "인증 우회"],
+  [/Privilege|Authorization|Access Control/i, "권한 상승·접근 통제 실패"], [/Path Traversal|Directory Traversal/i, "경로 조작(허용 안 된 파일 접근)"],
+  [/Deserialization/i, "역직렬화(외부 데이터를 그대로 실행)"], [/Use-After-Free|Out-of-Bounds|Buffer Overflow|Heap|Memory Corruption|Type Confusion|Integer Overflow/i, "메모리 오류(코드 실행에 악용)"],
+  [/Cross-Site Scripting/i, "크로스사이트 스크립팅(XSS)"], [/Server-Side Request Forgery/i, "서버 측 요청 위조(SSRF)"], [/Cross-Site Request Forgery/i, "요청 위조(CSRF)"],
+  [/Hard-?coded|Default Credential/i, "코드에 박힌 비밀번호"], [/Upload/i, "위험한 파일 업로드"], [/Information Disclosure|Exposure|Sensitive/i, "정보 노출"],
+  [/Input Validation/i, "입력 검증 미흡"], [/Security Feature Bypass/i, "보안 기능 우회"], [/Denial of Service/i, "서비스 거부"],
+];
+const vulnKo = (name) => (VULN_KO.find(([rx]) => rx.test(name || "")) || [null, "취약점"])[1];
+// RIPEstat(키 없음, 공개 읽기 전용)
+const ripe = (call, q) => getJson(`https://stat.ripe.net/data/${call}/data.json?${q}&sourceapp=kyungwoon-netsec-class`).then((b) => b.data);

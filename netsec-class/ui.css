@@ -126,3 +126,17 @@ details.card summary{cursor:pointer;font-weight:700;min-height:28px}
 .pcard{background:#16324A;border:1px solid #2B4660;border-radius:14px;padding:20px;font-size:22px;line-height:1.5;display:flex;flex-direction:column;gap:6px}
 .pcard p{margin:0}.pcard small{font-size:14px;color:var(--mint)}
 .present .d-t{color:#9DB8FF}.present .k-t{color:#F6B99B}.present .r-t{color:var(--mint)}
+/* KEV · RIPEstat */
+.kev-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.kev-list li{border-top:1px solid #E6EBEF;padding-top:10px;display:flex;flex-direction:column;gap:4px;min-width:0;overflow-wrap:anywhere}
+.kev-top{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.kev-top .mono{font-size:12px}
+.chip.warn{background:var(--org-t);color:#9A3D12;border-color:#F3C1A6}
+.ripe-presets{display:flex;flex-wrap:wrap;gap:8px}
+.ripe-presets .btn{padding:8px 12px;min-height:40px}
+.ripe-ask{display:flex;gap:8px;flex-wrap:wrap}
+.ripe-ask .fld{flex:1 1 200px}
+.ripe-dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;margin:0;font-size:14px}
+.ripe-dl dt{color:var(--mut);font-weight:600}
+.ripe-dl dd{margin:0;overflow-wrap:anywhere}
+@media (max-width:520px){.ripe-dl{grid-template-columns:1fr}.ripe-dl dd{margin-bottom:6px}}

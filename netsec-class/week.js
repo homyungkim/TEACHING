@@ -148,12 +148,96 @@ function textStep(kind, st, label, placeholder, okText) {
 function stepBody1() {
   return el("div", { style: "display:flex;flex-direction:column;gap:20px" },
     el("section", { class: "card dark" }, el("span", { class: "mono", style: "font-size:12px;color:#F6B99B" }, "오늘의 사건"), el("h2", { style: "font-size:22px;line-height:1.4" }, unit.hook)),
-    textStep("intro", 1, unit.hookQ, "한두 문장으로 적어 보세요", "제출했어요. 모두의 답을 모아 함께 봐요."));
+    textStep("intro", 1, unit.hookQ, "한두 문장으로 적어 보세요", "제출했어요. 모두의 답을 모아 함께 봐요."),
+    kevCard());
 }
 function stepBody2() {
   return el("div", { style: "display:flex;flex-direction:column;gap:20px" },
     el("section", { class: "card" }, el("h2", {}, "네트워크 기초 다리"), el("p", { class: "muted", style: "color:var(--mut2)" }, unit.bridge)),
+    unit.id === "c2" ? ripeCard() : null,
     textStep("concept", 2, `활동 · ${unit.concept}`, "조별로 정리한 내용을 적어요", "제출했어요."));
+}
+
+// ---------- 지금 실제로 악용 중인 취약점(CISA KEV) ----------
+const kevCache = {};
+function kevCard() {
+  const box = el("section", { class: "card kev", "aria-live": "polite" },
+    el("h2", { style: "font-size:17px" }, "지금 실제로 악용 중인 취약점"),
+    el("p", { class: "muted", style: "font-size:13px" }, "불러오는 중…"));
+  const fill = (d) => {
+    const items = d.items || [];
+    box.replaceChildren(
+      el("h2", { style: "font-size:17px" }, "지금 실제로 악용 중인 취약점"),
+      el("p", { class: "muted", style: "font-size:13px" },
+        `미국 CISA가 "실제 공격에 쓰였다"고 확인한 목록(KEV, 전체 ${d.catalog?.count ?? "?"}건, ${d.catalog?.version ?? d.day} 기준)에서 `,
+        d.matched ? "이번 주 주제와 관련된 최신 항목이에요." : "이번 주 주제와 딱 맞는 항목이 없어 가장 최근에 추가된 항목을 보여 줘요."),
+      el("ul", { class: "kev-list" }, items.map((it) => el("li", {},
+        el("div", { class: "kev-top" }, el("b", {}, vulnKo(it.name)), it.ransomware ? el("span", { class: "chip warn" }, "랜섬웨어에 쓰임") : null, el("span", { class: "mono muted" }, `${it.added} 추가`)),
+        el("div", { class: "mono", style: "font-size:13px" }, `${it.vendor} · ${it.product}`),
+        el("div", { class: "muted", style: "font-size:13px" }, it.name, " · ", el("a", { href: `https://nvd.nist.gov/vuln/detail/${encodeURIComponent(it.cve)}`, target: "_blank", rel: "noopener" }, `${it.cve} 자세히(영문)`))))),
+      el("p", { style: "margin:0;font-size:14px" }, "오늘의 사건과 닮은 점이 보이나요? 위 답에 한 줄 덧붙여도 좋아요. 이 제품이 우리 학교에 있다면 무엇부터 할지도 생각해 봐요."));
+  };
+  if (kevCache[unit.id]) fill(kevCache[unit.id]);
+  else kevFor(unit.id).then((d) => { kevCache[unit.id] = d; fill(d); }).catch((e) => box.replaceChildren(
+    el("h2", { style: "font-size:17px" }, "지금 실제로 악용 중인 취약점"),
+    el("p", { class: "muted", style: "font-size:13px" }, `목록을 불러오지 못했어요. ${e.message} 수업 진행에는 영향이 없어요.`),
+    el("a", { href: "https://www.cisa.gov/known-exploited-vulnerabilities-catalog", target: "_blank", rel: "noopener" }, "CISA KEV 목록 직접 보기(영문)")));
+  return box;
+}
+
+// ---------- 2장: 실제 인터넷 경로를 RIPEstat으로 읽어 보기(읽기 전용) ----------
+const RIPE_PRESETS = [["RIPE NCC 누리집", "193.0.6.139"], ["KT DNS", "168.126.63.1"], ["Google DNS", "8.8.8.8"], ["Cloudflare DNS", "1.1.1.1"]];
+const RPKI_KO = (st) => /^valid$/i.test(st) ? ["ok-t", "정상(valid) · ROA가 이 AS의 알림을 허가해요"]
+  : /invalid/i.test(st) ? ["warn-t", "비정상(invalid) · ROA와 맞지 않아요. 하이재킹이라면 이렇게 보여요"]
+  : ["now-t", "ROA 없음(unknown) · 누가 알려도 막을 근거가 없어요"];
+let ripeLast = null;
+function ripeCard() {
+  const s = el("p", { class: "status", role: "status" });
+  const out = el("div", { style: "display:flex;flex-direction:column;gap:10px" });
+  const ip = el("input", { class: "fld", maxlength: 45, placeholder: "IP 주소 (예: 193.0.6.139)", autocomplete: "off", "aria-label": "확인할 IP 주소" });
+  let busy = false;
+  async function check(addr) {
+    addr = addr.trim();
+    if (!/^(\d{1,3}(\.\d{1,3}){3}|(?=.*:)[0-9a-fA-F:]{2,39})$/.test(addr)) { setStatus(s, "IPv4(예: 8.8.8.8)나 IPv6 주소를 적어 주세요.", "err"); return; }
+    if (busy) return; busy = true; ip.value = addr; setStatus(s, "RIPEstat에 묻는 중…"); out.replaceChildren();
+    try {
+      const ni = await ripe("network-info", "resource=" + encodeURIComponent(addr));
+      if (!ni || !ni.prefix || !ni.asns || !ni.asns.length) { setStatus(s, "이 주소를 알리는 경로를 찾지 못했어요(사설 주소이거나 인터넷에 알려지지 않은 주소).", "err"); return; }
+      const asn = ni.asns[0];
+      const [ov, rv] = await Promise.all([ripe("as-overview", "resource=AS" + asn).catch(() => null), ripe("rpki-validation", `resource=${asn}&prefix=${encodeURIComponent(ni.prefix)}`)]);
+      const [cls, txt] = RPKI_KO(rv.status);
+      ripeLast = { ip: addr, prefix: ni.prefix, asn: "AS" + asn, holder: ov && ov.holder, status: rv.status };
+      out.replaceChildren(
+        el("dl", { class: "ripe-dl" },
+          el("dt", {}, "주소 묶음(프리픽스)"), el("dd", { class: "mono" }, ni.prefix),
+          el("dt", {}, "이 묶음을 알리는 AS"), el("dd", {}, el("span", { class: "mono" }, ni.asns.map((a) => "AS" + a).join(", ")), ov && ov.holder ? ` · ${ov.holder}` : ""),
+          el("dt", {}, "RPKI 검사"), el("dd", { class: cls }, txt)),
+        el("button", { class: "btn ghost", type: "button", onclick: () => fake(ni.prefix) }, "만약 다른 AS(AS64512)가 같은 묶음을 알린다면?"));
+      setStatus(s, "");
+    } catch (e) { setStatus(s, "RIPEstat에서 답을 받지 못했어요. " + e.message, "err"); }
+    finally { busy = false; }
+  }
+  async function fake(prefix) {
+    setStatus(s, "가짜 알림을 검사하는 중…");
+    try {
+      const rv = await ripe("rpki-validation", `resource=64512&prefix=${encodeURIComponent(prefix)}`);
+      const [cls, txt] = RPKI_KO(rv.status);
+      out.append(el("p", { class: "card", style: "margin:0;background:#F4F6F8" }, el("b", {}, `AS64512가 ${prefix}를 알리면 → `), el("span", { class: cls }, txt),
+        el("br"), el("span", { class: "muted", style: "font-size:13px" }, /invalid/i.test(rv.status) ? "RPKI 검사를 켠 라우터는 이 알림을 버려요. 그래서 ROA는 꼭 맞게 등록해야 해요." : "ROA가 없으면 가짜 알림도 걸러지지 않아요.")));
+      setStatus(s, "");
+    } catch (e) { setStatus(s, "검사하지 못했어요. " + e.message, "err"); }
+  }
+  const note = draftField("textarea", "ripe", "text", (latest("ripe") || { payload: {} }).payload.text || "", { maxlength: 400, placeholder: "예: KT DNS는 ROA가 있어 정상이었다. Orange España는 RIPE 계정을 뺏겨 ROA 자체가 바뀌었으니…" });
+  const ns = el("p", { class: "status", role: "status" });
+  const nf = el("form", { style: "display:flex;flex-direction:column;gap:8px" }, el("label", {}, "관찰 기록 · 확인한 결과를 Orange España 사고와 이어 한두 문장", note), draftHint("ripe"), el("button", { class: "btn ghost" }, "관찰 기록 제출"), ns);
+  nf.addEventListener("submit", async (e) => { e.preventDefault(); if (!note.value.trim()) { setStatus(ns, "한 문장 이상 적어 주세요.", "err"); return; } if (await save("class", 2, "ripe", { text: note.value.trim(), ...(ripeLast || {}) }, ns, "제출했어요.", "ripe")) nf.querySelector(".draft").textContent = ""; });
+  const f = el("form", { class: "ripe-ask" }, ip, el("button", { class: "btn" }, "확인"));
+  f.addEventListener("submit", (e) => { e.preventDefault(); check(ip.value); });
+  return el("section", { class: "card" },
+    el("h2", { style: "font-size:17px" }, "실제 인터넷에서 확인하기 · RIPEstat"),
+    el("p", { class: "muted", style: "color:var(--mut2)" }, "인터넷 주소 묶음을 어느 AS가 알리고 있는지, 그 알림이 RPKI(ROA)로 허가된 것인지 공개 자료로 읽어 봐요. 읽기만 하므로 실제 인터넷에는 아무 영향이 없어요."),
+    el("div", { class: "ripe-presets" }, RIPE_PRESETS.map(([n, a]) => el("button", { class: "btn ghost", type: "button", onclick: () => check(a) }, n))),
+    f, s, out, nf);
 }
 function helpList() {
   const reqs = mine.filter((e) => e.kind === "help");
