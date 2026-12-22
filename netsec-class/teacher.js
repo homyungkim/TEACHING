@@ -75,7 +75,7 @@ async function exportCsv(btn) {
 
 // 발표 모드: 학생 답을 익명으로 크게 띄우기
 function presentView(kind) {
-  const label = { intro: "01 도입 · 학생 생각", concept: "02 개념 구조화 · 조별 활동", ripe: "02 실제 경로 관찰(RIPEstat)", resp: "04 대응 흐름" }[kind];
+  const label = { intro: "01 도입 · 학생 생각", concept: "02 개념 구조화 · 조별 활동", ripe: "02 실제 인터넷 관찰(RIPEstat)", resp: "04 대응 흐름" }[kind];
   const seen = new Set(), items = [];
   for (const e of events) { if (e.kind !== kind) continue; const k = e.team + "|" + e.nickname; if (kind === "resp" ? seen.has(e.team) : seen.has(k)) continue; seen.add(kind === "resp" ? e.team : k); items.push(e); }
   const close = () => { show = null; render(); };
@@ -147,7 +147,7 @@ function render() {
 
   const presentBox = el("section", { class: "card" }, el("h2", { style: "font-size:17px" }, "발표 모드"),
     el("p", { class: "muted" }, "학생 답을 이름 없이 큰 화면에 띄워요."),
-    el("div", { style: "display:flex;flex-wrap:wrap;gap:8px" }, [["intro", "01 생각"], ["concept", "02 활동"], ...(u.id === "c2" ? [["ripe", "02 경로 관찰"]] : []), ["resp", "04 대응 흐름"]].map(([k, t]) => el("button", { class: "btn ghost", type: "button", onclick: () => { show = k; render(); } }, t))));
+    el("div", { style: "display:flex;flex-wrap:wrap;gap:8px" }, [["intro", "01 생각"], ["concept", "02 활동"], ...(["c2", "c9"].includes(u.id) ? [["ripe", "02 인터넷 관찰"]] : []), ["resp", "04 대응 흐름"]].map(([k, t]) => el("button", { class: "btn ghost", type: "button", onclick: () => { show = k; render(); } }, t))));
   const csvBtn = el("button", { class: "btn ghost", type: "button" }, "제출 기록 CSV 내려받기");
   csvBtn.addEventListener("click", () => exportCsv(csvBtn));
 

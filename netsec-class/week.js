@@ -154,7 +154,7 @@ function stepBody1() {
 function stepBody2() {
   return el("div", { style: "display:flex;flex-direction:column;gap:20px" },
     el("section", { class: "card" }, el("h2", {}, "네트워크 기초 다리"), el("p", { class: "muted", style: "color:var(--mut2)" }, unit.bridge)),
-    unit.id === "c2" ? ripeCard() : null,
+    unit.id === "c2" ? ripeCard() : unit.id === "c9" ? asCard() : null,
     textStep("concept", 2, `활동 · ${unit.concept}`, "조별로 정리한 내용을 적어요", "제출했어요."));
 }
 
@@ -183,6 +183,58 @@ function kevCard() {
     el("p", { class: "muted", style: "font-size:13px" }, `목록을 불러오지 못했어요. ${e.message} 수업 진행에는 영향이 없어요.`),
     el("a", { href: "https://www.cisa.gov/known-exploited-vulnerabilities-catalog", target: "_blank", rel: "noopener" }, "CISA KEV 목록 직접 보기(영문)")));
   return box;
+}
+
+// 관찰 기록(2장·9장 공용, kind "ripe")
+function ripeNote(label, ph) {
+  const note = draftField("textarea", "ripe", "text", (latest("ripe") || { payload: {} }).payload.text || "", { maxlength: 400, placeholder: ph });
+  const ns = el("p", { class: "status", role: "status" });
+  const nf = el("form", { style: "display:flex;flex-direction:column;gap:8px" }, el("label", {}, "관찰 기록 · " + label, note), draftHint("ripe"), el("button", { class: "btn ghost" }, "관찰 기록 제출"), ns);
+  nf.addEventListener("submit", async (e) => { e.preventDefault(); if (!note.value.trim()) { setStatus(ns, "한 문장 이상 적어 주세요.", "err"); return; } if (await save("class", 2, "ripe", { text: note.value.trim(), ...(ripeLast || {}) }, ns, "제출했어요.", "ripe")) nf.querySelector(".draft").textContent = ""; });
+  return nf;
+}
+
+// ---------- 9장: 통신사 네트워크의 경계를 RIPEstat으로 읽어 보기(읽기 전용) ----------
+const AS_PRESETS = [["KT", "4766"], ["SK브로드밴드", "9318"], ["LG유플러스", "3786"], ["Verizon(미국)", "701"], ["AT&T(미국)", "7018"]];
+const num = (n) => (n == null ? "?" : Number(n).toLocaleString("ko-KR"));
+function asCard() {
+  const s = el("p", { class: "status", role: "status" });
+  const out = el("div", { style: "display:flex;flex-direction:column;gap:10px" });
+  const asIn = el("input", { class: "fld", maxlength: 12, placeholder: "AS 번호 (예: 4766)", autocomplete: "off", inputmode: "numeric", "aria-label": "확인할 AS 번호" });
+  let busy = false;
+  async function check(v) {
+    const asn = String(v).trim().replace(/^AS/i, "");
+    if (!/^\d{1,10}$/.test(asn)) { setStatus(s, "AS 번호를 숫자로 적어 주세요(예: 4766).", "err"); return; }
+    if (busy) return; busy = true; asIn.value = asn; setStatus(s, "RIPEstat에 묻는 중…"); out.replaceChildren();
+    try {
+      const [ov, rs] = await Promise.all([ripe("as-overview", "resource=AS" + asn).catch(() => null), ripe("routing-status", "resource=AS" + asn)]);
+      const v4 = (rs.announced_space || {}).v4 || {}, v6 = (rs.announced_space || {}).v6 || {};
+      if (!v4.prefixes && !v6.prefixes) { setStatus(s, "지금 인터넷에 주소를 알리지 않는 AS예요. 다른 번호로 해 봐요.", "err"); return; }
+      const sample = rs.last_seen && rs.last_seen.prefix;
+      const rv = sample ? await ripe("rpki-validation", `resource=${asn}&prefix=${encodeURIComponent(sample)}`).catch(() => null) : null;
+      const vis = (rs.visibility || {}).v4 || {};
+      ripeLast = { asn: "AS" + asn, holder: ov && ov.holder, prefixes_v4: v4.prefixes, neighbours: rs.observed_neighbours, sample, status: rv && rv.status };
+      out.replaceChildren(
+        el("dl", { class: "ripe-dl" },
+          el("dt", {}, "운영 기관"), el("dd", {}, el("span", { class: "mono" }, "AS" + asn), ov && ov.holder ? ` · ${ov.holder}` : ""),
+          el("dt", {}, "알리는 주소 묶음"), el("dd", {}, `IPv4 ${num(v4.prefixes)}개(주소 약 ${num(v4.ips)}개) · IPv6 ${num(v6.prefixes)}개`),
+          el("dt", {}, "맞닿은 이웃 네트워크"), el("dd", {}, el("b", {}, `${num(rs.observed_neighbours)}곳`), " · 이웃과 맞닿는 경계마다 경계 라우터가 있어요"),
+          el("dt", {}, "전 세계 관측점"), el("dd", {}, `${num(vis.ris_peers_seeing)} / ${num(vis.total_ris_peers)}곳에서 이 경로가 보여요`),
+          sample ? [el("dt", {}, "표본 묶음 RPKI"), el("dd", { class: rv ? RPKI_KO(rv.status)[0] : "" }, el("span", { class: "mono" }, sample), " · ", rv ? RPKI_KO(rv.status)[1] : "확인하지 못했어요")] : null),
+        el("p", { class: "card", style: "margin:0;background:#F4F6F8;font-size:14px" },
+          `이웃 ${num(rs.observed_neighbours)}곳과 맞닿은 경계 장비 가운데 한 대만 장악해도, 그 경계를 지나는 트래픽을 보고 바꿀 수 있어요. Salt Typhoon이 통신사 라우터를 노린 까닭이에요.`));
+      setStatus(s, "");
+    } catch (e) { setStatus(s, "RIPEstat에서 답을 받지 못했어요. " + e.message, "err"); }
+    finally { busy = false; }
+  }
+  const f = el("form", { class: "ripe-ask" }, asIn, el("button", { class: "btn" }, "확인"));
+  f.addEventListener("submit", (e) => { e.preventDefault(); check(asIn.value); });
+  return el("section", { class: "card" },
+    el("h2", { style: "font-size:17px" }, "통신사 네트워크의 경계 살펴보기 · RIPEstat"),
+    el("p", { class: "muted", style: "color:var(--mut2)" }, "통신사 하나가 인터넷에 알리는 주소 묶음과, 맞닿은 이웃 네트워크 수를 공개 자료로 읽어 봐요. 숫자가 곧 지켜야 할 경계의 크기예요. 읽기만 하므로 실제 인터넷에는 아무 영향이 없어요."),
+    el("div", { class: "ripe-presets" }, AS_PRESETS.map(([n, a]) => el("button", { class: "btn ghost", type: "button", onclick: () => check(a) }, n))),
+    f, s, out,
+    ripeNote("경계 라우터 한 대가 뚫렸다면 무엇을 보면 알아챌 수 있을까요? 한두 문장", "예: KT는 이웃이 600곳이 넘는다. 경계 라우터 설정이 바뀌거나 낯선 곳으로 트래픽이 복사되면…"));
 }
 
 // ---------- 2장: 실제 인터넷 경로를 RIPEstat으로 읽어 보기(읽기 전용) ----------
@@ -227,10 +279,7 @@ function ripeCard() {
       setStatus(s, "");
     } catch (e) { setStatus(s, "검사하지 못했어요. " + e.message, "err"); }
   }
-  const note = draftField("textarea", "ripe", "text", (latest("ripe") || { payload: {} }).payload.text || "", { maxlength: 400, placeholder: "예: KT DNS는 ROA가 있어 정상이었다. Orange España는 RIPE 계정을 뺏겨 ROA 자체가 바뀌었으니…" });
-  const ns = el("p", { class: "status", role: "status" });
-  const nf = el("form", { style: "display:flex;flex-direction:column;gap:8px" }, el("label", {}, "관찰 기록 · 확인한 결과를 Orange España 사고와 이어 한두 문장", note), draftHint("ripe"), el("button", { class: "btn ghost" }, "관찰 기록 제출"), ns);
-  nf.addEventListener("submit", async (e) => { e.preventDefault(); if (!note.value.trim()) { setStatus(ns, "한 문장 이상 적어 주세요.", "err"); return; } if (await save("class", 2, "ripe", { text: note.value.trim(), ...(ripeLast || {}) }, ns, "제출했어요.", "ripe")) nf.querySelector(".draft").textContent = ""; });
+  const nf = ripeNote("확인한 결과를 Orange España 사고와 이어 한두 문장", "예: KT DNS는 ROA가 없어 가짜 알림도 걸러지지 않았다. Orange España는 RIPE 계정을 뺏겨 ROA 자체가 바뀌었으니…");
   const f = el("form", { class: "ripe-ask" }, ip, el("button", { class: "btn" }, "확인"));
   f.addEventListener("submit", (e) => { e.preventDefault(); check(ip.value); });
   return el("section", { class: "card" },
